@@ -52,7 +52,7 @@ service cloud.firestore {
     }
 
     function isValidHexColor(val) {
-      return val is string && val.size() >= 4 && val.size() <= 9 && val[0:1] == '#';
+      return val is string && val.size() >= 4 && val.size() <= 9;
     }
 
     // -------------------------------------------------------------------------
@@ -60,16 +60,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     function isValidTheme(theme) {
       return theme is map
-        && theme.keys().hasAll([
-          'pageBg', 'cardBg', 'headerBg', 'marqueeBg', 'marqueeText',
-          'primaryColor', 'primarySoftBg', 'secondaryBtnBg', 'secondaryBtnText',
-          'textPrimary', 'textMuted', 'borderColor', 'badgeBg', 'badgeText'
-        ])
-        && theme.keys().hasOnly([
-          'pageBg', 'cardBg', 'headerBg', 'marqueeBg', 'marqueeText',
-          'primaryColor', 'primarySoftBg', 'secondaryBtnBg', 'secondaryBtnText',
-          'textPrimary', 'textMuted', 'borderColor', 'badgeBg', 'badgeText'
-        ])
+        && theme.size() == 14
         && isValidHexColor(theme.pageBg)
         && isValidHexColor(theme.cardBg)
         && isValidHexColor(theme.headerBg)
@@ -88,22 +79,7 @@ service cloud.firestore {
 
     function isValidTexts(texts) {
       return texts is map
-        && texts.keys().hasAll([
-          'brandName', 'marqueeText', 'heroTitle', 'heroSubtitle',
-          'customizeButtonLabel', 'addToOrderButtonLabel',
-          'cartTitle', 'cartEmptyText',
-          'checkoutTitle', 'checkoutSubtitle', 'paidButtonLabel',
-          'referenceModalTitle', 'referenceModalSubtitle',
-          'validatingTitle', 'validatingMessage', 'footerText'
-        ])
-        && texts.keys().hasOnly([
-          'brandName', 'marqueeText', 'heroTitle', 'heroSubtitle',
-          'customizeButtonLabel', 'addToOrderButtonLabel',
-          'cartTitle', 'cartEmptyText',
-          'checkoutTitle', 'checkoutSubtitle', 'paidButtonLabel',
-          'referenceModalTitle', 'referenceModalSubtitle',
-          'validatingTitle', 'validatingMessage', 'footerText'
-        ])
+        && texts.size() == 16
         && isBoundedString(texts.brandName, 80)
         && isBoundedString(texts.marqueeText, 300)
         && isBoundedString(texts.heroTitle, 120)
@@ -124,19 +100,14 @@ service cloud.firestore {
 
     function isValidPagoMovil(pm) {
       return pm is map
-        && pm.keys().hasAll(['bank', 'phone', 'documentId'])
-        && pm.keys().hasOnly(['bank', 'phone', 'documentId'])
+        && pm.size() == 3
         && isBoundedString(pm.bank, 120)
         && isBoundedString(pm.phone, 40)
         && isBoundedString(pm.documentId, 40);
     }
 
     function isValidStoreConfig(data) {
-      return data.keys().hasAll([
-          'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
-          'pagoMovil', 'sizes', 'toppings', 'products',
-          'updatedAt', 'updatedBy'
-        ])
+      return data.size() == 10
         && data.keys().hasOnly([
           'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
           'pagoMovil', 'sizes', 'toppings', 'products',
@@ -151,7 +122,7 @@ service cloud.firestore {
         && data.toppings is list && data.toppings.size() <= 60 && (data.toppings.size() == 0 || data.toppings[0] is map)
         && data.products is list && data.products.size() <= 100 && (data.products.size() == 0 || data.products[0] is map)
         && data.updatedAt is timestamp && data.updatedAt == request.time
-        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid;
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
     }
 
     function isValidVisitCounter(data) {

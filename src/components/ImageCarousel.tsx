@@ -1,6 +1,7 @@
 import { PointerEvent, useEffect, useRef, useState } from 'react';
 import { CakeSlice, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getNextSlideIndex, shouldAdvanceSwipe } from '../utils/configHelpers';
+import { ResolvedImg } from './ResolvedImg';
 
 interface ImageCarouselProps {
   images: string[];
@@ -16,7 +17,6 @@ export function ImageCarousel({
   zoomOnHover = false,
 }: ImageCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const pointerStartXRef = useRef<number | null>(null);
@@ -25,7 +25,6 @@ export function ImageCarousel({
 
   useEffect(() => {
     setActiveIndex((prev) => (prev >= images.length ? 0 : prev));
-    setFailedUrls({});
   }, [imageKey, images.length]);
 
   const total = images.length;
@@ -97,26 +96,18 @@ export function ImageCarousel({
           transform: `translateX(calc(-${activeIndex * 100}% + ${dragOffsetPx}px))`,
         }}
       >
-        {images.map((url, index) => {
-          const failed = failedUrls[url];
-          return (
-            <div key={`${url}-${index}`} className="w-full h-full shrink-0">
-              {!failed ? (
-                <img
-                  src={url}
-                  alt={total > 1 ? `${alt} — imagen ${index + 1}` : alt}
-                  draggable={false}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setFailedUrls((prev) => ({ ...prev, [url]: true }))
-                  }
-                  className={`w-full h-full object-cover ${
-                    zoomOnHover
-                      ? 'transition-transform duration-300 group-hover:scale-[1.03]'
-                      : ''
-                  }`}
-                />
-              ) : (
+        {images.map((url, index) => (
+          <div key={`${url}-${index}`} className="w-full h-full shrink-0">
+            <ResolvedImg
+              src={url}
+              alt={total > 1 ? `${alt} — imagen ${index + 1}` : alt}
+              draggable={false}
+              className={`w-full h-full object-cover ${
+                zoomOnHover
+                  ? 'transition-transform duration-300 group-hover:scale-[1.03]'
+                  : ''
+              }`}
+              fallback={
                 <div
                   className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center"
                   style={{
@@ -127,10 +118,10 @@ export function ImageCarousel({
                   <CakeSlice className="w-10 h-10 opacity-75" aria-hidden="true" />
                   <span className="text-sm font-medium">{alt}</span>
                 </div>
-              )}
-            </div>
-          );
-        })}
+              }
+            />
+          </div>
+        ))}
       </div>
 
       {hasMultiple && (

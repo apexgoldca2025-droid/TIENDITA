@@ -1,5 +1,6 @@
-import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useCallback, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CakeSlice,
   Images,
   Loader2,
@@ -16,6 +17,11 @@ import {
   isValidImageUrl,
 } from '../../utils/configHelpers';
 import { uploadGalleryImageWithAI } from '../../utils/imageUpload';
+import {
+  isLikelyWebpageShareUrl,
+  normalizeDirectImageUrl,
+} from '../../utils/mediaUrl';
+import { ResolvedImg } from '../ResolvedImg';
 
 interface ProductsTabProps {
   products: CakeItem[];
@@ -35,9 +41,28 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
   const [productMessages, setProductMessages] = useState<
     Record<string, { type: 'ok' | 'error'; text: string }>
   >({});
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
 
   const newFileInputRef = useRef<HTMLInputElement | null>(null);
   const productFileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const handlePreviewStatus = useCallback(
+    (url: string, status: 'loading' | 'loaded' | 'error') => {
+      const key = url.trim();
+      if (!key) return;
+      setBrokenUrls((prev) => {
+        const nextBroken = status === 'error';
+        if (Boolean(prev[key]) === nextBroken) return prev;
+        if (!nextBroken) {
+          const copy = { ...prev };
+          delete copy[key];
+          return copy;
+        }
+        return { ...prev, [key]: true };
+      });
+    },
+    [],
+  );
 
   const handleUploadForNewProduct = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -147,7 +172,9 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
       );
       return;
     }
-    const cleanedUrls = newImageUrls.map((url) => url.trim()).filter(Boolean);
+    const cleanedUrls = newImageUrls
+      .map((url) => normalizeDirectImageUrl(url))
+      .filter(Boolean);
     setFormError(null);
     setFormStatus(null);
     const created: CakeItem = {
@@ -174,7 +201,8 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
   };
 
   const updateProductImageList = (product: CakeItem, nextList: string[]) => {
-    const firstNonEmpty = nextList.map((u) => u.trim()).find(Boolean) ?? '';
+    const normalizedList = nextList.map((u) => normalizeDirectImageUrl(u));
+    const firstNonEmpty = normalizedList.find(Boolean) ?? '';
     updateProduct(product.id, {
       imageUrl: firstNonEmpty,
       imageUrls: nextList,
@@ -289,47 +317,75 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
             </div>
           </div>
 
-          {newImageUrls.map((url, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              {url.trim() && (
-                <div className="w-10 h-8 rounded-lg overflow-hidden bg-stone-100 border border-stone-200/70 shrink-0">
-                  <img
-                    src={url.trim()}
-                    alt={`Vista previa ${idx + 1}`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+          {newImageUrls.map((url, idx) => {
+            const trimmedUrl = url.trim();
+            const showBrokenHint =
+              Boolean(trimmedUrl) &&
+              (brokenUrls[trimmedUrl] || isLikelyWebpageShareUrl(trimmedUrl));
+            return (
+              <div key={idx} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  {trimmedUrl && (
+                    <div className="w-10 h-8 rounded-lg overflow-hidden bg-stone-100 border border-stone-200/70 shrink-0 flex items-center justify-center">
+                      <ResolvedImg
+                        src={trimmedUrl}
+                        alt={`Vista previa ${idx + 1}`}
+                        onStatusChange={(status) =>
+                          handlePreviewStatus(trimmedUrl, status)
+                        }
+                        fallback={
+                          <AlertCircle
+                            className="w-4 h-4 text-amber-600"
+                            aria-hidden="true"
+                          />
+                        }
+                      />
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    value={url}
+                    onChange={(e) => {
+                      const next = [...newImageUrls];
+                      next[idx] = e.target.value;
+                      setNewImageUrls(next);
+                      if (formError) setFormError(null);
+                    }}
+                    onBlur={(e) => {
+                      const normalized = normalizeDirectImageUrl(e.target.value);
+                      if (normalized !== e.target.value) {
+                        const next = [...newImageUrls];
+                        next[idx] = normalized;
+                        setNewImageUrls(next);
+                      }
+                    }}
+                    placeholder={`URL imagen ${idx + 1} (o sube una foto desde tu galería)`}
+                    aria-label={`URL de imagen ${idx + 1} del nuevo producto`}
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                   />
+                  {newImageUrls.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewImageUrls((prev) =>
+                          prev.filter((_, i) => i !== idx),
+                        )
+                      }
+                      aria-label={`Quitar URL ${idx + 1} del nuevo producto`}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-              )}
-              <input
-                type="text"
-                value={url}
-                onChange={(e) => {
-                  const next = [...newImageUrls];
-                  next[idx] = e.target.value;
-                  setNewImageUrls(next);
-                  if (formError) setFormError(null);
-                }}
-                placeholder={`URL imagen ${idx + 1} (o sube una foto desde tu galería)`}
-                aria-label={`URL de imagen ${idx + 1} del nuevo producto`}
-                className="flex-1 min-w-0 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-              />
-              {newImageUrls.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNewImageUrls((prev) =>
-                      prev.filter((_, i) => i !== idx),
-                    )
-                  }
-                  aria-label={`Quitar URL ${idx + 1} del nuevo producto`}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          ))}
+                {showBrokenHint && (
+                  <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1">
+                    Este enlace no carga una imagen directa (parece ser una página web). Usa el botón «Subir de galería» o copia el enlace directo de la imagen (.jpg, .png o .webp).
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {formStatus && (
@@ -379,11 +435,15 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
               <div className="flex items-start gap-3">
                 <div className="relative w-20 h-16 rounded-xl overflow-hidden bg-stone-100 shrink-0 flex items-center justify-center border border-stone-200/70">
                   {previewUrl ? (
-                    <img
+                    <ResolvedImg
                       src={previewUrl}
                       alt={product.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                      fallback={
+                        <CakeSlice
+                          className="w-6 h-6 text-stone-400"
+                          aria-hidden="true"
+                        />
+                      }
                     />
                   ) : (
                     <CakeSlice
@@ -509,51 +569,82 @@ export function ProductsTab({ products, sizes, onChange }: ProductsTabProps) {
                   </p>
                 ) : (
                   <div className="space-y-1.5">
-                    {editableImages.map((url, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <div className="w-10 h-8 rounded-lg overflow-hidden bg-stone-100 border border-stone-200/70 shrink-0 flex items-center justify-center">
-                          {url.trim() ? (
-                            <img
-                              src={url.trim()}
-                              alt={`${product.name} ${idx + 1}`}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
+                    {editableImages.map((url, idx) => {
+                      const trimmedUrl = url.trim();
+                      const showBrokenHint =
+                        Boolean(trimmedUrl) &&
+                        (brokenUrls[trimmedUrl] ||
+                          isLikelyWebpageShareUrl(trimmedUrl));
+                      return (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-10 h-8 rounded-lg overflow-hidden bg-stone-100 border border-stone-200/70 shrink-0 flex items-center justify-center">
+                              {trimmedUrl ? (
+                                <ResolvedImg
+                                  src={trimmedUrl}
+                                  alt={`${product.name} ${idx + 1}`}
+                                  onStatusChange={(status) =>
+                                    handlePreviewStatus(trimmedUrl, status)
+                                  }
+                                  fallback={
+                                    <AlertCircle
+                                      className="w-3.5 h-3.5 text-amber-600"
+                                      aria-hidden="true"
+                                    />
+                                  }
+                                />
+                              ) : (
+                                <CakeSlice
+                                  className="w-3.5 h-3.5 text-stone-400"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              value={url}
+                              onChange={(e) => {
+                                const next = [...editableImages];
+                                next[idx] = e.target.value;
+                                updateProductImageList(product, next);
+                              }}
+                              onBlur={(e) => {
+                                const normalized = normalizeDirectImageUrl(
+                                  e.target.value,
+                                );
+                                if (normalized !== e.target.value) {
+                                  const next = [...editableImages];
+                                  next[idx] = normalized;
+                                  updateProductImageList(product, next);
+                                }
+                              }}
+                              placeholder={`URL de imagen ${idx + 1} (https://...)`}
+                              aria-label={`URL de imagen ${idx + 1} de ${product.name}`}
+                              className="flex-1 min-w-0 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-stone-700 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                             />
-                          ) : (
-                            <CakeSlice
-                              className="w-3.5 h-3.5 text-stone-400"
-                              aria-hidden="true"
-                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateProductImageList(
+                                  product,
+                                  editableImages.filter((_, i) => i !== idx),
+                                )
+                              }
+                              title={`Eliminar imagen ${idx + 1}`}
+                              aria-label={`Eliminar imagen ${idx + 1} de ${product.name}`}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                          {showBrokenHint && (
+                            <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1">
+                              Este enlace no es una imagen directa (parece ser una página web). Usa «Subir de galería» o pega el enlace directo que termine en .jpg, .png o .webp.
+                            </p>
                           )}
                         </div>
-                        <input
-                          type="text"
-                          value={url}
-                          onChange={(e) => {
-                            const next = [...editableImages];
-                            next[idx] = e.target.value;
-                            updateProductImageList(product, next);
-                          }}
-                          placeholder={`URL de imagen ${idx + 1} (https://...)`}
-                          aria-label={`URL de imagen ${idx + 1} de ${product.name}`}
-                          className="flex-1 min-w-0 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-stone-700 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateProductImageList(
-                              product,
-                              editableImages.filter((_, i) => i !== idx),
-                            )
-                          }
-                          title={`Eliminar imagen ${idx + 1}`}
-                          aria-label={`Eliminar imagen ${idx + 1} de ${product.name}`}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

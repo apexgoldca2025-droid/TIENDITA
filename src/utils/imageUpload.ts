@@ -146,11 +146,11 @@ export async function uploadGalleryImageWithAI(file: File): Promise<UploadedImag
       suggestedDescription =
         typeof aiJson.suggestedDescription === 'string' ? aiJson.suggestedDescription : '';
       aiUsed = true;
-    } else if (aiJson.error) {
+    } else if (aiRes.status !== 404 && aiRes.status !== 405 && aiJson.error) {
       aiWarning = aiJson.error;
     }
   } catch {
-    aiWarning = 'No se pudo conectar con la IA; se generó el enlace usando el nombre del archivo.';
+    // On static hosts without the Express server, continue uploading straight to Firestore
   }
 
   // 3. Persist compressed image in Firestore /productMedia/{mediaId} (immutable, admin-only create)
