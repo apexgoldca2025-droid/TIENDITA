@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Configuración pública de la tienda Dulce Momento: tema de colores pasteles, textos, tasa BCV, envío, Pago Móvil, medidas, toppings y catálogo de tortas.",
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "description": "Paleta de 14 colores del sitio web en formato hexadecimal o CSS."
+        },
+        "texts": {
+          "type": "object",
+          "description": "Textos editables del sitio: marca, banner móvil, títulos, botones, checkout y confirmación."
+        },
+        "bcvRate": {
+          "type": "number",
+          "description": "Tasa BCV en Bs/USD mayor a 0."
+        },
+        "deliveryFeeUsd": {
+          "type": "number",
+          "description": "Costo de delivery en USD mayor o igual a 0."
+        },
+        "pagoMovil": {
+          "type": "object",
+          "description": "Datos de banco, teléfono y RIF/cédula para Pago Móvil."
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Lista acotada de medidas/tamaños (1 a 30 elementos)."
+        },
+        "toppings": {
+          "type": "array",
+          "description": "Lista acotada de toppings adicionales (0 a 60 elementos)."
+        },
+        "products": {
+          "type": "array",
+          "description": "Lista acotada de tortas con múltiples URLs de imágenes (0 a 100 elementos)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor al guardar la configuración."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del administrador que guardó los cambios."
+        }
+      },
+      "required": [
+        "theme",
+        "texts",
+        "bcvRate",
+        "deliveryFeeUsd",
+        "pagoMovil",
+        "sizes",
+        "toppings",
+        "products",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "VisitCounter": {
+      "title": "VisitCounter",
+      "description": "Contador agregado de visitas al sitio web legible solo por el administrador.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number",
+          "description": "Número total de visitas acumuladas (entero >= 1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor del último incremento."
+        }
+      },
+      "required": ["count", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pedido enviado por un cliente con datos de contacto y últimos 4 dígitos de referencia Pago Móvil (PII restringida al administrador).",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Código legible del pedido."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_validation", "validated", "cancelled"],
+          "description": "Estado del pedido."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nombre y apellido del cliente."
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30,
+          "description": "Teléfono WhatsApp del cliente."
+        },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["delivery", "pickup"],
+          "description": "Modalidad de entrega."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Dirección de entrega (si aplica)."
+        },
+        "paymentReference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$",
+          "description": "Últimos 4 dígitos numéricos de la referencia de Pago Móvil."
+        },
+        "items": {
+          "type": "array",
+          "description": "Lista acotada de productos incluidos en el pedido (1 a 30)."
+        },
+        "subtotalUsd": {
+          "type": "number",
+          "description": "Subtotal en USD."
+        },
+        "deliveryFeeUsd": {
+          "type": "number",
+          "description": "Tarifa de delivery en USD."
+        },
+        "totalUsd": {
+          "type": "number",
+          "description": "Total final en USD."
+        },
+        "totalBs": {
+          "type": "number",
+          "description": "Total final en Bolívares."
+        },
+        "bcvRate": {
+          "type": "number",
+          "description": "Tasa BCV aplicada al momento del pedido."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor al crear el pedido."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor al actualizar el estado."
+        }
+      },
+      "required": [
+        "orderCode",
+        "status",
+        "customerName",
+        "customerPhone",
+        "deliveryMethod",
+        "address",
+        "paymentReference",
+        "items",
+        "subtotalUsd",
+        "deliveryFeeUsd",
+        "totalUsd",
+        "totalBs",
+        "bcvRate",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registro opcional de UID autorizados como administradores adicionales.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Correo electrónico del administrador autorizado."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de alta."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ProductMedia": {
+      "title": "ProductMedia",
+      "description": "Imagen comprimida subida desde la galería del administrador, servida como enlace HTTP en /api/media/{mediaId}.",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/webp", "image/png"],
+          "description": "Tipo MIME de la imagen comprimida."
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 450000,
+          "description": "Contenido base64 de la imagen comprimida (< 450 KB)."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Nombre corto amigable para URL generado por IA."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del administrador que subió la imagen."
+        }
+      },
+      "required": ["mimeType", "dataBase64", "slug", "createdAt", "createdBy"]
+    }
+  },
+  "firestore": {
+    "/store/{docId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Documento único 'config' con la configuración pública de la tienda."
+    },
+    "/analytics/{docId}": {
+      "schema": { "$ref": "#/entities/VisitCounter" },
+      "description": "Documento único 'visits' para el contador de visitas."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pedidos de clientes con PII restringida exclusivamente al administrador."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Lista opcional de UID autorizados como administradores."
+    },
+    "/productMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/ProductMedia" },
+      "description": "Imágenes comprimidas de productos subidas por el administrador y servidas como URL."
+    }
+  }
+}

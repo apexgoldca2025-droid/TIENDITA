@@ -1,0 +1,6 @@
+{
+  "name": "Dulce Momento",
+  "description": "Catálogo y pedidos en línea de tortas artesanales con personalización en onzas, cálculo a tasa BCV y pago móvil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

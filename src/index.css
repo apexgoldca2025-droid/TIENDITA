@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-script: "Dancing Script", Georgia, cursive;
+}
+
+:root {
+  --dm-page-bg: #fafaf9;
+  --dm-card-bg: #ffffff;
+  --dm-header-bg: #ffffff;
+  --dm-marquee-bg: #1c1917;
+  --dm-marquee-text: #fef3c7;
+  --dm-primary: #d97706;
+  --dm-primary-soft: #fffbeb;
+  --dm-secondary-btn-bg: #1c1917;
+  --dm-secondary-btn-text: #ffffff;
+  --dm-text-primary: #1c1917;
+  --dm-text-muted: #78716c;
+  --dm-border: #e7e5e4;
+  --dm-badge-bg: #ecfdf5;
+  --dm-badge-text: #047857;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--dm-page-bg);
+    color: var(--dm-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}

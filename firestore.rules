@@ -1,0 +1,285 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'belandrialfredo@gmail.com';
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        isBootstrappedAdmin()
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyBoundedString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() >= 4 && val.size() <= 9 && val.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Domain Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidTheme(theme) {
+      return theme is map
+        && theme.keys().hasAll([
+          'pageBg', 'cardBg', 'headerBg', 'marqueeBg', 'marqueeText',
+          'primaryColor', 'primarySoftBg', 'secondaryBtnBg', 'secondaryBtnText',
+          'textPrimary', 'textMuted', 'borderColor', 'badgeBg', 'badgeText'
+        ])
+        && theme.keys().hasOnly([
+          'pageBg', 'cardBg', 'headerBg', 'marqueeBg', 'marqueeText',
+          'primaryColor', 'primarySoftBg', 'secondaryBtnBg', 'secondaryBtnText',
+          'textPrimary', 'textMuted', 'borderColor', 'badgeBg', 'badgeText'
+        ])
+        && isValidHexColor(theme.pageBg)
+        && isValidHexColor(theme.cardBg)
+        && isValidHexColor(theme.headerBg)
+        && isValidHexColor(theme.marqueeBg)
+        && isValidHexColor(theme.marqueeText)
+        && isValidHexColor(theme.primaryColor)
+        && isValidHexColor(theme.primarySoftBg)
+        && isValidHexColor(theme.secondaryBtnBg)
+        && isValidHexColor(theme.secondaryBtnText)
+        && isValidHexColor(theme.textPrimary)
+        && isValidHexColor(theme.textMuted)
+        && isValidHexColor(theme.borderColor)
+        && isValidHexColor(theme.badgeBg)
+        && isValidHexColor(theme.badgeText);
+    }
+
+    function isValidTexts(texts) {
+      return texts is map
+        && texts.keys().hasAll([
+          'brandName', 'marqueeText', 'heroTitle', 'heroSubtitle',
+          'customizeButtonLabel', 'addToOrderButtonLabel',
+          'cartTitle', 'cartEmptyText',
+          'checkoutTitle', 'checkoutSubtitle', 'paidButtonLabel',
+          'referenceModalTitle', 'referenceModalSubtitle',
+          'validatingTitle', 'validatingMessage', 'footerText'
+        ])
+        && texts.keys().hasOnly([
+          'brandName', 'marqueeText', 'heroTitle', 'heroSubtitle',
+          'customizeButtonLabel', 'addToOrderButtonLabel',
+          'cartTitle', 'cartEmptyText',
+          'checkoutTitle', 'checkoutSubtitle', 'paidButtonLabel',
+          'referenceModalTitle', 'referenceModalSubtitle',
+          'validatingTitle', 'validatingMessage', 'footerText'
+        ])
+        && isBoundedString(texts.brandName, 80)
+        && isBoundedString(texts.marqueeText, 300)
+        && isBoundedString(texts.heroTitle, 120)
+        && isBoundedString(texts.heroSubtitle, 400)
+        && isBoundedString(texts.customizeButtonLabel, 60)
+        && isBoundedString(texts.addToOrderButtonLabel, 60)
+        && isBoundedString(texts.cartTitle, 60)
+        && isBoundedString(texts.cartEmptyText, 240)
+        && isBoundedString(texts.checkoutTitle, 100)
+        && isBoundedString(texts.checkoutSubtitle, 300)
+        && isBoundedString(texts.paidButtonLabel, 60)
+        && isBoundedString(texts.referenceModalTitle, 120)
+        && isBoundedString(texts.referenceModalSubtitle, 300)
+        && isBoundedString(texts.validatingTitle, 100)
+        && isBoundedString(texts.validatingMessage, 300)
+        && isBoundedString(texts.footerText, 300);
+    }
+
+    function isValidPagoMovil(pm) {
+      return pm is map
+        && pm.keys().hasAll(['bank', 'phone', 'documentId'])
+        && pm.keys().hasOnly(['bank', 'phone', 'documentId'])
+        && isBoundedString(pm.bank, 120)
+        && isBoundedString(pm.phone, 40)
+        && isBoundedString(pm.documentId, 40);
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
+          'pagoMovil', 'sizes', 'toppings', 'products',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
+          'pagoMovil', 'sizes', 'toppings', 'products',
+          'updatedAt', 'updatedBy'
+        ])
+        && isValidTheme(data.theme)
+        && isValidTexts(data.texts)
+        && data.bcvRate is number && data.bcvRate > 0 && data.bcvRate <= 1000000
+        && data.deliveryFeeUsd is number && data.deliveryFeeUsd >= 0 && data.deliveryFeeUsd <= 10000
+        && isValidPagoMovil(data.pagoMovil)
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 30 && data.sizes[0] is map
+        && data.toppings is list && data.toppings.size() <= 60 && (data.toppings.size() == 0 || data.toppings[0] is map)
+        && data.products is list && data.products.size() <= 100 && (data.products.size() == 0 || data.products[0] is map)
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidVisitCounter(data) {
+      return data.keys().hasAll(['count', 'updatedAt'])
+        && data.keys().hasOnly(['count', 'updatedAt'])
+        && data.count is int && data.count >= 1
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'status', 'customerName', 'customerPhone',
+          'deliveryMethod', 'address', 'paymentReference', 'items',
+          'subtotalUsd', 'deliveryFeeUsd', 'totalUsd', 'totalBs',
+          'bcvRate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode', 'status', 'customerName', 'customerPhone',
+          'deliveryMethod', 'address', 'paymentReference', 'items',
+          'subtotalUsd', 'deliveryFeeUsd', 'totalUsd', 'totalBs',
+          'bcvRate', 'createdAt', 'updatedAt'
+        ])
+        && data.orderCode is string && data.orderCode.size() >= 4 && data.orderCode.size() <= 32 && data.orderCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['pending_validation', 'validated', 'cancelled']
+        && isNonEmptyBoundedString(data.customerName, 120)
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 30
+        && data.deliveryMethod in ['delivery', 'pickup']
+        && isBoundedString(data.address, 300)
+        && data.paymentReference is string && data.paymentReference.size() == 4 && data.paymentReference.matches('^[0-9]{4}$')
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is map
+        && data.subtotalUsd is number && data.subtotalUsd >= 0 && data.subtotalUsd <= 100000
+        && data.deliveryFeeUsd is number && data.deliveryFeeUsd >= 0 && data.deliveryFeeUsd <= 10000
+        && data.totalUsd is number && data.totalUsd >= 0 && data.totalUsd <= 110000
+        && data.totalBs is number && data.totalBs >= 0 && data.totalBs <= 1000000000
+        && data.bcvRate is number && data.bcvRate > 0 && data.bcvRate <= 1000000
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && isNonEmptyBoundedString(data.email, 160)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProductMedia(data) {
+      return data.keys().hasAll(['mimeType', 'dataBase64', 'slug', 'createdAt', 'createdBy'])
+        && data.keys().hasOnly(['mimeType', 'dataBase64', 'slug', 'createdAt', 'createdBy'])
+        && data.mimeType in ['image/jpeg', 'image/webp', 'image/png']
+        && data.dataBase64 is string && data.dataBase64.size() >= 32 && data.dataBase64.size() <= 450000
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.createdAt is timestamp && data.createdAt == request.time
+        && isValidId(data.createdBy) && data.createdBy == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /store/{docId} — Public storefront config (admin-only writes)
+    // -------------------------------------------------------------------------
+    match /store/{docId} {
+      allow get: if isValidId(docId) && docId == 'config';
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'config' && isSignedIn() && isValidStoreConfig(incoming()) && isAdmin();
+      allow update: if isValidId(docId) && docId == 'config' && isSignedIn() && isValidStoreConfig(incoming()) && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
+          'pagoMovil', 'sizes', 'toppings', 'products',
+          'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isValidId(docId) && docId == 'config' && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // /analytics/{docId} — Visitor counter (atomic +1 only; admin-only read)
+    // -------------------------------------------------------------------------
+    match /analytics/{docId} {
+      allow get: if isValidId(docId) && docId == 'visits' && isAdmin();
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'visits' && isValidVisitCounter(incoming()) && incoming().count == 1;
+      allow update: if isValidId(docId) && docId == 'visits' && isValidVisitCounter(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt'])
+        && (
+          incoming().count == existing().count + 1
+          || isAdmin()
+        );
+      allow delete: if isValidId(docId) && docId == 'visits' && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // /orders/{orderId} — Customer orders (PII strictly admin-only read)
+    // -------------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming())
+        && incoming().status == 'pending_validation'
+        && incoming().createdAt == request.time
+        && !('updatedAt' in incoming());
+      allow update: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().orderCode == existing().orderCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // /admins/{uid} — Additional authorized admin UIDs
+    // -------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSignedIn() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time && isAdmin();
+      allow update: if isValidId(uid) && isSignedIn() && isValidAdminRecord(incoming()) && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // /productMedia/{mediaId} — Compressed gallery images served via /api/media
+    // -------------------------------------------------------------------------
+    match /productMedia/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isValidId(mediaId) && isSignedIn() && isValidProductMedia(incoming()) && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+  }
+}
