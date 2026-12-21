@@ -96,15 +96,23 @@ function loadStoredConfig(): StoreConfig {
   }
 }
 
-function formatCloudError(error: unknown): string {
+function formatCloudError(error: unknown, action = 'sincronizar'): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
   const message = error instanceof Error ? error.message : String(error);
-  if (message.includes('Quota exceeded')) {
+  if (message.includes('Quota exceeded') || code === 'resource-exhausted') {
     return 'Se alcanzó el límite diario gratuito de Firebase.';
   }
-  if (message.includes('permission') || message.includes('PERMISSION_DENIED')) {
-    return 'Sin permisos para guardar cambios. Verifica tu cuenta autorizada.';
+  if (
+    code === 'permission-denied' ||
+    message.includes('permission') ||
+    message.includes('PERMISSION_DENIED')
+  ) {
+    return `Sin permisos al ${action}. Verifica tu sesión autorizada en Firebase${code ? ` (${code})` : ''}.`;
   }
-  return 'No se pudo conectar con Firebase. Intenta de nuevo.';
+  return `No se pudo ${action} con Firebase${code ? ` (${code})` : ''}.`;
 }
 
 export default function App() {
@@ -278,7 +286,7 @@ export default function App() {
         setVisitsCount(0);
       }
     } catch (error) {
-      setSyncError(formatCloudError(error));
+      setSyncError(formatCloudError(error, 'leer visitas'));
       console.error('Error loading visits:', path, error);
     } finally {
       setVisitsLoading(false);
@@ -328,7 +336,7 @@ export default function App() {
       });
       setOrders(list);
     } catch (error) {
-      setSyncError(formatCloudError(error));
+      setSyncError(formatCloudError(error, 'cargar pedidos'));
       console.error('Error loading orders:', error);
     } finally {
       setOrdersLoading(false);
@@ -406,7 +414,7 @@ export default function App() {
         }),
       );
     } catch (error) {
-      setSyncError(formatCloudError(error));
+      setSyncError(formatCloudError(error, 'guardar cambios'));
       console.error('Failed saving config:', path, error);
     } finally {
       setIsSaving(false);

@@ -52,7 +52,7 @@ service cloud.firestore {
     }
 
     function isValidHexColor(val) {
-      return val is string && val.size() >= 4 && val.size() <= 9 && val.matches('^#[0-9a-fA-F]{3,8}$');
+      return val is string && val.size() >= 4 && val.size() <= 9 && val[0:1] == '#';
     }
 
     // -------------------------------------------------------------------------
@@ -214,8 +214,8 @@ service cloud.firestore {
     match /store/{docId} {
       allow get: if isValidId(docId) && docId == 'config';
       allow list: if false;
-      allow create: if isValidId(docId) && docId == 'config' && isSignedIn() && isValidStoreConfig(incoming()) && isAdmin();
-      allow update: if isValidId(docId) && docId == 'config' && isSignedIn() && isValidStoreConfig(incoming()) && isAdmin()
+      allow create: if isValidId(docId) && docId == 'config' && isSignedIn() && isAdmin() && isValidStoreConfig(incoming());
+      allow update: if isValidId(docId) && docId == 'config' && isSignedIn() && isAdmin() && isValidStoreConfig(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'theme', 'texts', 'bcvRate', 'deliveryFeeUsd',
           'pagoMovil', 'sizes', 'toppings', 'products',
